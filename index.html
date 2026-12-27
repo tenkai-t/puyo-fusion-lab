@@ -138,9 +138,6 @@ for(const b of B)if(b.out>.3&&!over){if(Math.sin(t*16)>0){g.beginPath();g.arc(b.
 flash=flash.filter(f=>(f.t+=dt)<.4);for(const f of flash){g.globalAlpha=1-f.t/.4;g.strokeStyle=f.c;g.lineWidth=5;g.beginPath();g.arc(f.x,f.y,f.r+f.t*120,0,7);g.stroke();g.globalAlpha=1}
 const v=aim&&shot(aim);if(v)for(let i=1;i<10;i++)dot(CX+v.x*i*.022,LY+v.y*i*.022,Math.max(1.5,4-i*.25),'#fff');
 g.globalAlpha=cool>0?.4:1;dot(CX,LY,R[next],C[next]);label(CX,LY,next,R[next]);g.globalAlpha=1;
-if(aim&&!v){g.beginPath();g.arc(CX,LY,R[next]+7,0,7);g.strokeStyle='#ff5d73';g.lineWidth=4;g.stroke();
-g.beginPath();const s=R[next]*.55;g.moveTo(CX-s,LY-s);g.lineTo(CX+s,LY+s);g.moveTo(CX+s,LY-s);g.lineTo(CX-s,LY+s);g.lineWidth=5;g.stroke();
-g.font='800 16px system-ui';g.textAlign='center';g.textBaseline='middle';g.lineWidth=5;g.strokeStyle='#141b3c';g.strokeText('キャンセル',CX,LY-R[next]-24);g.fillStyle='#ff5d73';g.fillText('キャンセル',CX,LY-R[next]-24)}
 dot(320,450,R[after]*.8,C[after]);label(320,450,after,R[after]*.8);
 g.fillStyle='#eef2ff';g.font='13px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('つぎ',320,418);
 g.fillText(danger?'外にはみ出ています！':'画面をなぞって指を離すと発射',CX,455);
