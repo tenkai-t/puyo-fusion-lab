@@ -7,39 +7,64 @@
 :root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:dark}
 html,body{height:100%;margin:0;background:#141b3c;color:#eef2ff;font-family:system-ui,sans-serif;overflow:hidden}
 body{display:flex;flex-direction:column;align-items:center}
-header{width:min(100%,420px);display:flex;justify-content:space-between;align-items:center;padding:8px 16px;box-sizing:border-box;font-size:14px}
-h1{font-size:18px;margin:0}
-button{font:inherit;font-weight:700;background:#8ff0e0;color:#141b3c;border:0;border-radius:20px;padding:8px 16px}
+header{width:min(100%,420px);display:flex;justify-content:space-between;align-items:center;padding:8px 16px;box-sizing:border-box;font-size:14px;gap:8px}
+h1{font-size:18px;margin:0;white-space:nowrap}
+.hbtns{display:flex;gap:8px}
+button{font:inherit;font-weight:700;background:#8ff0e0;color:#141b3c;border:0;border-radius:20px;padding:8px 14px;white-space:nowrap}
+button.sub{background:#2a3568;color:#eef2ff}
 canvas{flex:1;min-height:0;width:100%;max-width:420px;touch-action:none;object-fit:contain}
 </style></head><body>
-<header><div><h1>ぷよ核融合ラボ</h1><div id="s"></div></div><button id="r">やり直す</button></header>
+<header><div><h1>ぷよ核融合ラボ</h1><div id="s"></div></div><div class="hbtns"><button id="dex" class="sub">図鑑</button><button id="r">やり直す</button></div></header>
 <canvas id="c" width="720" height="1100"></canvas>
 <script>
 const E=['H','He','Li','Be','B','C','N','O','F','Ne'];
+const JN=['水素','ヘリウム','リチウム','ベリリウム','ホウ素','炭素','窒素','酸素','フッ素','ネオン'];
 const C=['#ff8fb1','#ffd166','#c3f27a','#6ee7b7','#67d8ff','#93a8ff','#c79bff','#ff9ee8','#ffab73','#f4f7ff'];
 const R=[17,22,27,32,37,43,49,56,63,71];
 const cv=document.getElementById('c'),g=cv.getContext('2d');
 const CX=180,CY=250,RING=170,LY=CY+RING-22;
 let B,score,next,after,over,aim,cool,flash,best=0;
+let started=false,confirmRestart=false,showDex=false,hasSave=false,dirty=false,saveTimer=0;
+let fusions=0,shots=0,maxL=-1,prevBest=0,found=Array(10).fill(false);
 try{best=+localStorage.getItem('pfl')||0}catch(e){}
+try{const f=JSON.parse(localStorage.getItem('pfl_found'));if(Array.isArray(f))found=E.map((_,i)=>!!f[i])}catch(e){}
 const rnd=()=>{const x=Math.random();return x<.55?0:x<.85?1:2};
-function reset(){B=[];score=0;next=rnd();after=rnd();over=false;aim=null;cool=0;flash=[];hud()}
+function markFound(l){if(l>=0&&l<10&&!found[l]){found[l]=true;try{localStorage.setItem('pfl_found',JSON.stringify(found))}catch(e){}}}
+function clearSave(){hasSave=false;try{localStorage.removeItem('pfl_save')}catch(e){}}
+function saveGame(){if(!started||over||shots===0)return;try{localStorage.setItem('pfl_save',JSON.stringify({v:1,B:B.filter(b=>!b.dead).map(b=>({x:b.x,y:b.y,l:b.l,vx:b.vx,vy:b.vy,age:b.age,out:b.out})),score,next,after,fusions,shots,maxL}));hasSave=true}catch(e){}}
+function loadSave(){try{const s=JSON.parse(localStorage.getItem('pfl_save'));if(!s||s.v!==1||!Array.isArray(s.B)||s.B.length>200)return false;
+const ok=n=>Number.isFinite(n),lv=l=>Number.isInteger(l)&&l>=0&&l<10;
+if(!s.B.every(b=>ok(b.x)&&ok(b.y)&&ok(b.vx)&&ok(b.vy)&&lv(b.l))||!lv(s.next)||!lv(s.after)||!ok(s.score))return false;
+B=s.B.map(b=>({x:b.x,y:b.y,l:b.l,r:R[b.l],vx:b.vx,vy:b.vy,age:ok(b.age)?b.age:0,out:ok(b.out)?b.out:0,w:.45,p:Math.random()*6}));
+score=s.score;next=s.next;after=s.after;fusions=s.fusions|0;shots=s.shots|0;maxL=Number.isInteger(s.maxL)?s.maxL:-1;
+over=false;aim=null;cool=0;flash=[];prevBest=best;hasSave=true;hud();return true}catch(e){return false}}
+function reset(){B=[];score=0;next=rnd();after=rnd();over=false;aim=null;cool=0;flash=[];fusions=0;shots=0;maxL=-1;prevBest=best;clearSave();hud()}
 function hud(){document.getElementById('s').textContent=`スコア ${score}　最高 ${best}`}
-function add(x,y,l,vx,vy,age){B.push({x,y,l,r:R[l],vx,vy,age,out:0,w:.45,p:Math.random()*6})}
+function add(x,y,l,vx,vy,age){B.push({x,y,l,r:R[l],vx,vy,age,out:0,w:.45,p:Math.random()*6});if(l>maxL)maxL=l;markFound(l)}
 function pos(e){const b=cv.getBoundingClientRect(),k=Math.min(b.width/360,b.height/550);return{x:(e.clientX-b.left-(b.width-360*k)/2)/k,y:(e.clientY-b.top-(b.height-550*k)/2)/k}}
+const BTN={start:{x:100,y:392,w:160,h:50},cont:{x:100,y:362,w:160,h:50},fresh:{x:115,y:426,w:130,h:42},retry:{x:100,y:402,w:160,h:50},yes:{x:52,y:322,w:112,h:48},no:{x:196,y:322,w:112,h:48},dexClose:{x:100,y:448,w:160,h:46}};
+const inBtn=(p,b)=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h;
 let ac,lastHit=0;
 function tone(f1,f2,dur,vol,type){if(!ac)return;try{const o=ac.createOscillator(),v=ac.createGain(),n=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f1,n);o.frequency.exponentialRampToValueAtTime(f2,n+dur);v.gain.setValueAtTime(vol,n);v.gain.exponentialRampToValueAtTime(.001,n+dur);o.connect(v).connect(ac.destination);o.start(n);o.stop(n+dur)}catch(e){}}
 function hit(s){if(!ac||ac.currentTime-lastHit<.07)return;lastHit=ac.currentTime;tone(230,90,.09,Math.min(.22,s/2500),'sine')}
 function boing(l){try{navigator.vibrate&&navigator.vibrate(20+l*5);if(!ac)return;const o=ac.createOscillator(),v=ac.createGain(),n=ac.currentTime,f=420-l*28;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(f*2,n+.07);o.frequency.exponentialRampToValueAtTime(f*.8,n+.14);o.frequency.exponentialRampToValueAtTime(f*1.4,n+.22);v.gain.setValueAtTime(.25,n);v.gain.exponentialRampToValueAtTime(.001,n+.3);o.connect(v).connect(ac.destination);o.start(n);o.stop(n+.3)}catch(e){}}
 function unlock(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}}
 cv.addEventListener('pointerup',unlock);
-cv.onpointerdown=e=>{unlock();if(over){reset();return}aim=pos(e);cv.setPointerCapture(e.pointerId)};
+cv.onpointerdown=e=>{unlock();const p=pos(e);
+if(showDex){if(inBtn(p,BTN.dexClose))showDex=false;return}
+if(confirmRestart){if(inBtn(p,BTN.yes)){confirmRestart=false;reset();started=true}else if(inBtn(p,BTN.no))confirmRestart=false;return}
+if(over){if(inBtn(p,BTN.retry)){reset();started=true}return}
+if(!started){if(hasSave){if(inBtn(p,BTN.cont))started=true;else if(inBtn(p,BTN.fresh))confirmRestart=true}else if(inBtn(p,BTN.start))started=true;return}
+aim=p;cv.setPointerCapture(e.pointerId)};
 cv.onpointermove=e=>{if(aim)aim=pos(e)};
 cv.onpointercancel=()=>aim=null;
-cv.onpointerup=()=>{if(!aim||cool>0||over){aim=null;return}
-const v=shot(aim);if(v){tone(250,900,.18,.18,'triangle');add(CX,LY,next,v.x,v.y,0);next=after;after=rnd();cool=.45}aim=null};
+cv.onpointerup=()=>{if(!aim||cool>0||over||!started||confirmRestart||showDex){aim=null;return}
+const v=shot(aim);if(v){tone(250,900,.18,.18,'triangle');add(CX,LY,next,v.x,v.y,0);shots++;next=after;after=rnd();cool=.45;saveGame()}aim=null};
 function shot(a){const dx=a.x-CX,dy=a.y-LY,d=Math.hypot(dx,dy);if(d<20)return null;const p=Math.min(1500,120+d*5);return{x:dx/d*p,y:dy/d*p}}
-document.getElementById('r').onclick=reset;
+document.getElementById('r').onclick=()=>{if(over||showDex)return;if(started&&(shots>0||score>0||B.length))confirmRestart=true;else if(!started&&hasSave)confirmRestart=true;else{reset();started=true}};
+document.getElementById('dex').onclick=()=>{aim=null;showDex=true};
+addEventListener('pagehide',saveGame);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveGame()});
 function step(h){
 for(const b of B){const dx=CX-b.x,dy=CY-b.y,d=Math.hypot(dx,dy)||1;const G=Math.min(1,d/20)*420;
 b.vx+=dx/d*G*h;b.vy+=dy/d*G*h;const k=1-2.2*h;b.vx*=k;b.vy*=k;b.x+=b.vx*h;b.y+=b.vy*h;b.age+=h;
@@ -47,7 +72,7 @@ if(d>RING+40){b.x=CX-dx/d*(RING+40);b.y=CY-dy/d*(RING+40);b.vx*=.5;b.vy*=.5}}
 for(let i=0;i<B.length;i++)for(let j=i+1;j<B.length;j++){const a=B[i],b=B[j];if(a.dead||b.dead)continue;
 let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01,s=a.r+b.r;
 if(a.l===b.l&&d<s*.96){a.dead=b.dead=true;const x=(a.x+b.x)/2,y=(a.y+b.y)/2,l=a.l+1;
-boing(l);score+=2**l*5;if(l<E.length){add(x,y,l,(a.vx+b.vx)/2,(a.vy+b.vy)/2,Math.min(a.age,b.age));B[B.length-1].w=.65}else score+=5000;
+boing(l);fusions++;dirty=true;score+=2**l*5;if(l<E.length){add(x,y,l,(a.vx+b.vx)/2,(a.vy+b.vy)/2,Math.min(a.age,b.age));B[B.length-1].w=.65}else score+=5000;
 flash.push({x,y,c:C[a.l],t:0,r:a.r});if(score>best){best=score;try{localStorage.setItem('pfl',best)}catch(e){}}hud();continue}
 const m=s*.86;if(d<m){const nx=dx/d,ny=dy/d,ma=a.r*a.r,mb=b.r*b.r,fa=mb/(ma+mb),o=(m-d)*.4;
 a.x-=nx*o*fa;a.y-=ny*o*fa;b.x+=nx*o*(1-fa);b.y+=ny*o*(1-fa);
@@ -61,10 +86,44 @@ g.lineTo(b.x+cx*r,b.y+cy*r)}
 g.fillStyle=C[b.l];g.fill();g.strokeStyle='#141b3c';g.lineWidth=2;g.stroke();label(b.x,b.y,b.l,b.r)}
 function label(x,y,l,r){g.fillStyle='#141b3c';g.font=`800 ${r*.8}px system-ui`;g.textAlign='center';g.textBaseline='middle';g.fillText(E[l],x,y)}
 function dot(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function panel(x,y,w,h){g.fillStyle='#141b3cd9';g.fillRect(0,0,360,550);rr(x,y,w,h,18);g.fillStyle='#232d5e';g.fill();g.strokeStyle='#8ff0e0';g.lineWidth=2;g.stroke();g.textAlign='center';g.textBaseline='middle'}
+function btn(b,text,main=true){rr(b.x,b.y,b.w,b.h,b.h/2);g.fillStyle=main?'#8ff0e0':'#2a3568';g.fill();g.fillStyle=main?'#141b3c':'#eef2ff';g.font='800 17px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(text,b.x+b.w/2,b.y+b.h/2+1)}
+function drawTitle(){panel(24,78,312,404);g.fillStyle='#fff';g.font='800 27px system-ui';g.fillText('ぷよ核融合ラボ',CX,122);
+g.font='15px system-ui';g.fillStyle='#eef2ff';
+g.fillText('同じ元素をぶつけると、右の元素に融合',CX,168);
+g.fillText('目指すのは Ne（ネオン）です',CX,196);
+g.fillText('円の外にはみ出したまま3秒で終了',CX,224);
+g.font='13px system-ui';g.fillStyle='#aeb9e8';
+g.fillText('画面をなぞって指を離すと発射',CX,262);
+g.fillText('発射位置の近くで離すとキャンセル',CX,286);
+if(hasSave){g.fillStyle='#ffd166';g.font='700 14px system-ui';g.fillText(`セーブ中の実験（スコア ${score}）`,CX,326);btn(BTN.cont,'つづきから');btn(BTN.fresh,'はじめから',false)}
+else btn(BTN.start,'スタート')}
+function drawOver(){panel(24,118,312,356);g.fillStyle='#fff';g.font='800 28px system-ui';g.fillText('実験終了',CX,162);
+let y=202;if(score>prevBest&&score>0){g.fillStyle='#ffd166';g.font='800 20px system-ui';g.fillText('★ 新記録！ ★',CX,y);y+=38}
+g.fillStyle='#eef2ff';g.font='18px system-ui';
+g.fillText(`スコア ${score}`,CX,y);y+=34;
+g.fillText(`最高 ${best}`,CX,y);y+=34;
+g.fillText(`最大元素 ${maxL>=0?E[maxL]+'（'+JN[maxL]+'）':'—'}`,CX,y);y+=34;
+g.fillText(`融合回数 ${fusions}回`,CX,y);
+btn(BTN.retry,'もう一度')}
+function drawConfirm(){panel(24,168,312,232);g.fillStyle='#fff';g.font='800 22px system-ui';g.fillText('やり直しますか？',CX,222);
+g.font='15px system-ui';g.fillStyle='#eef2ff';g.fillText('今の実験の記録は消えます',CX,262);
+btn(BTN.yes,'やり直す');btn(BTN.no,'つづける',false)}
+function drawDex(){panel(18,52,324,462);g.fillStyle='#fff';g.font='800 24px system-ui';g.fillText('元素図鑑',CX,90);
+const n=found.filter(Boolean).length;g.font='13px system-ui';g.fillStyle='#aeb9e8';g.fillText(`発見 ${n} / ${E.length}`,CX,118);
+E.forEach((s,i)=>{const x=58+(i%2)*152,y=152+Math.floor(i/2)*56;
+g.globalAlpha=found[i]?1:.3;dot(x,y,17,C[i]);label(x,y,i,17);g.globalAlpha=1;
+g.textAlign='left';g.fillStyle='#eef2ff';g.font='700 15px system-ui';g.fillText(JN[i],x+26,y-8);
+g.font='12px system-ui';g.fillStyle=found[i]?'#8ff0e0':'#8894c9';g.fillText(found[i]?'発見済み':'未発見',x+26,y+12);g.textAlign='center'});
+btn(BTN.dexClose,'とじる')}
 let last=0;
 function loop(ms){const t=ms/1000,dt=Math.min(.033,t-last);last=t;cool-=dt;
-if(!over){for(let i=0;i<5;i++)step(dt/5);
-for(const b of B){b.w*=1-1.2*dt;const out=b.age>2&&Math.hypot(b.x-CX,b.y-CY)+b.r*.8>RING;b.out=out?b.out+dt:0;if(b.out>3)over=true}}
+const playing=started&&!over&&!confirmRestart&&!showDex;
+if(playing){for(let i=0;i<5;i++)step(dt/5);
+for(const b of B){b.w*=1-1.2*dt;const out=b.age>2&&Math.hypot(b.x-CX,b.y-CY)+b.r*.8>RING;b.out=out?b.out+dt:0;if(b.out>3&&!over){over=true;aim=null;clearSave()}}
+if(dirty){saveGame();dirty=false}
+saveTimer+=dt;if(saveTimer>1){saveTimer=0;saveGame()}}
 g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,360,550);
 for(let i=0;i<50;i++)dot(i*137%360,i*89%550,i%7?.8:1.6,'#8894c9');
 const danger=B.some(b=>b.out>.3);
@@ -75,12 +134,18 @@ for(const b of B)if(b.out>.3&&!over){if(Math.sin(t*16)>0){g.beginPath();g.arc(b.
 flash=flash.filter(f=>(f.t+=dt)<.4);for(const f of flash){g.globalAlpha=1-f.t/.4;g.strokeStyle=f.c;g.lineWidth=5;g.beginPath();g.arc(f.x,f.y,f.r+f.t*120,0,7);g.stroke();g.globalAlpha=1}
 const v=aim&&shot(aim);if(v)for(let i=1;i<10;i++)dot(CX+v.x*i*.022,LY+v.y*i*.022,Math.max(1.5,4-i*.25),'#fff');
 g.globalAlpha=cool>0?.4:1;dot(CX,LY,R[next],C[next]);label(CX,LY,next,R[next]);g.globalAlpha=1;
+if(aim&&!v){g.beginPath();g.arc(CX,LY,R[next]+7,0,7);g.strokeStyle='#ff5d73';g.lineWidth=4;g.stroke();
+g.beginPath();const s=R[next]*.55;g.moveTo(CX-s,LY-s);g.lineTo(CX+s,LY+s);g.moveTo(CX+s,LY-s);g.lineTo(CX-s,LY+s);g.lineWidth=5;g.stroke();
+g.font='800 16px system-ui';g.textAlign='center';g.textBaseline='middle';g.lineWidth=5;g.strokeStyle='#141b3c';g.strokeText('キャンセル',CX,LY-R[next]-24);g.fillStyle='#ff5d73';g.fillText('キャンセル',CX,LY-R[next]-24)}
 dot(320,450,R[after]*.8,C[after]);label(320,450,after,R[after]*.8);
-g.fillStyle='#eef2ff';g.font='13px system-ui';g.fillText('つぎ',320,418);
+g.fillStyle='#eef2ff';g.font='13px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('つぎ',320,418);
 g.fillText(danger?'外にはみ出ています！':'画面をなぞって指を離すと発射',CX,455);
-E.forEach((n,i)=>{dot(27+i*34,500,14,C[i]);label(27+i*34,500,i,15)});
+E.forEach((n,i)=>{const x=27+i*34;g.globalAlpha=found[i]?1:.3;dot(x,486,13,C[i]);label(x,486,i,14);g.globalAlpha=1;
+g.save();g.translate(x,509);g.scale(.72,1);g.fillStyle='#c6cff5';g.font='9px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(JN[i],0,0);g.restore()});
 g.fillStyle='#eef2ff';g.font='12px system-ui';g.fillText('同じ元素をぶつけると右の元素に融合',CX,532);
-if(over){g.fillStyle='#141b3cdd';g.fillRect(0,0,360,550);g.fillStyle='#fff';g.font='800 28px system-ui';g.fillText('実験終了',CX,230);g.font='18px system-ui';g.fillText(`スコア ${score}`,CX,270);g.fillText('タップでもう一度',CX,310)}
+if(!started)drawTitle();else if(over)drawOver();
+if(confirmRestart)drawConfirm();
+if(showDex)drawDex();
 requestAnimationFrame(loop)}
-reset();requestAnimationFrame(loop);
+if(!loadSave())reset();requestAnimationFrame(loop);
 </script></body></html>
