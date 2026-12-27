@@ -95,8 +95,7 @@ g.fillText('同じ元素をぶつけると、右の元素に融合',CX,168);
 g.fillText('目指すのは Ne（ネオン）です',CX,196);
 g.fillText('円の外にはみ出したまま3秒で終了',CX,224);
 g.font='13px system-ui';g.fillStyle='#aeb9e8';
-g.fillText('画面をなぞって指を離すと発射',CX,262);
-g.fillText('発射位置の近くで離すとキャンセル',CX,286);
+g.fillText('画面をなぞって指を離すと発射',CX,274);
 if(hasSave){g.fillStyle='#ffd166';g.font='700 14px system-ui';g.fillText(`セーブ中の実験（スコア ${score}）`,CX,326);btn(BTN.cont,'つづきから');btn(BTN.fresh,'はじめから',false)}
 else btn(BTN.start,'スタート')}
 function drawOver(){panel(24,118,312,356);g.fillStyle='#fff';g.font='800 28px system-ui';g.fillText('実験終了',CX,162);
