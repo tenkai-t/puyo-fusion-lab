@@ -68,6 +68,22 @@ h2{margin:5px 0 6px;font-size:20px;letter-spacing:.06em;color:#fff0c5}
 #response{margin-top:5px;color:var(--ice);text-align:center}
 #details:not(:empty){margin-bottom:9px;color:#dcf9fa}
 @media(max-width:368px){.content{padding:16px}#list li{padding:8px 4px;gap:6px}#list span,#list b{font-size:12px}#tabs button{font-size:12px}h2{font-size:18px}}
+#list span{flex:1;min-width:0;font:650 14px/1.45 system-ui,sans-serif;overflow-wrap:anywhere}
+#list b,#list i{flex:none}
+#list small{display:block;color:#9cf3e6;font:600 10px/1.5 system-ui}
+#list{max-height:clamp(110px,24dvh,270px)}
+#aliasBox{margin:12px 0;padding:12px;background:#08142ebf;border:1px solid #718dc05c;border-radius:14px}
+#aliasBox label{display:flex;align-items:center;justify-content:space-between;color:var(--gold);font-size:14px;font-weight:700}
+#aliasBox label span{color:#c4d3ef;font-weight:500;font-size:11px}
+#nick{display:block;width:100%;border:1px solid #7594bf82;border-radius:9px;background:#15254b;color:white;padding:9px 10px;margin:7px 0;font:500 16px system-ui;user-select:text;-webkit-user-select:text}
+#nick::placeholder{color:#aac0e2;font-size:14px}#nick:focus{outline:2px solid var(--ice)}
+#nick[aria-invalid=true]{outline:2px solid #ff99af}
+#hint{margin:0;color:#b7cae9;font:12px/1.5 system-ui}
+#hint.error{color:#ffacbc}
+#board .top{padding:0 0 10px}#board .top svg{width:26px;height:26px}
+#board .entry{margin-top:10px;padding-top:10px}
+#board .content{padding:16px 18px}
+@media(max-width:368px){#board .content{padding:13px}#list span{font-size:12px}#aliasBox{padding:9px}}
 </style></head><body>
 <canvas id="sky" aria-hidden="true"></canvas>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
@@ -87,7 +103,12 @@ h2{margin:5px 0 6px;font-size:20px;letter-spacing:.06em;color:#fff0c5}
 <div id="tabs" role="group" aria-label="種目"><button data-mode="score">歴代</button><button data-mode="weekly">週間</button><button data-mode="chain">連続融合</button><button data-mode="ne">Ne生成</button></div>
 <p id="unit"></p><ol id="list" aria-live="polite"></ol>
 <button id="refresh">順位を更新</button>
-<div class="entry"><strong id="result"></strong><p class="notice" id="details"></p><p class="notice" id="notice"></p>
+<div class="entry"><strong id="result"></strong><p class="notice" id="details"></p><div id="aliasBox">
+<label for="nick">ランキング名<span>任意・12文字まで</span></label>
+<input id="nick" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="48" placeholder="例　星のたまご" aria-describedby="hint">
+<p id="hint" aria-live="polite"></p>
+</div>
+<p class="notice" id="notice"></p>
 <button id="send" hidden>この結果を登録</button><p id="response" role="status"></p></div>
 </div></dialog>
 <script>
@@ -374,7 +395,38 @@ const ranking=(()=>{
   const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   let id=get('pfl_player');if(!idPattern.test(id))id='';
   const alias=()=>id.slice(0,8).toUpperCase();
+// Empty is an explicit anonymous entry. Invalid input must never fall back to anonymous.
+function nickname(raw){
+  if(raw==='')return '';
+  if(typeof raw!=='string'||raw.length>48||/[\p{C}\p{Zl}\p{Zp}]/u.test(raw))return null;
+  const name=raw.normalize('NFKC').trim();
+  if(!/^[ぁ-ゖァ-ヺ一-鿿々ーA-Za-z0-9・_-]{1,12}$/u.test(name)||
+     !/[ぁ-ゖァ-ヺ一-鿿A-Za-z]/u.test(name)||name.replace(/\D/g,'').length>=7)return null;
+  const plain=name.toLowerCase().replace(/[ー・_-]/g,'')
+    .replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96))
+    .replace(/[ぁぃぅぇぉゃゅょゎ]/g,c=>String.fromCharCode(c.charCodeAt(0)+1));
+  const blocked=/死[ねぬんな]|氏ね|市ね|たひね|しね|しんでしま|しんでく|殺害|爆破予告|殺人|56す|消えろ|きえろ|殺[すせし]|ころ[すせし]|自殺|じさつ|馬鹿|ばか|あほ|阿呆|くそ|糞|ばかやろ|くたばれ|消え失せろ|きもす|うざい|うざっ|しにたい|死にたい|首つれ|ちんち|ちんげ|ちん凸|おめこ|痴漢行為|痴漢|淫乱|淫夢|裸画像|援交|売春|せふれ|勃起|ぱいぱい|おなに|うんち|ちんこ|ちんぽ|まんげ|せくろす|ふぁっく|ふあっく|ふぁく|ふあく|ざこ|雑魚|かす野郎|ぶす|きもい|きもすぎ|ごみくず|くず野郎|まんこ|おっぱい|おちん|うんこ|せっくす|せつくす|せくす|えっち|hentai|おちんちん|ちんちん|えろ|すけべ|変態|へんたい|性器|性交|陰茎|強姦|れいぷ|ぽるの|きちがい|がいじ|障害者差別|差別|運営|管理者|管理人|公式|かんりにん|こうしき|うんえい|かんりしや|すたっふ|すたつふ|運営者|admin|moderator|official|staff|support|https?|www|lineid|discord|tiktok|instagram|fuck|fukku|shit|bitch|bastard|asshole|dick|pussy|cunt|cock|porn|sex|nigg[ae]|niger|b1tch|5hit|fck|fuq|k1ll|s1ne|4ね|死n|しn[eぇ]|きえうせろ|killall|しこしこ|ちんk|まんk|faggot|rapist|kill(?:you|urself|yourself)|kys|shineyo|shinde|korosu|baka|chinko|manko|chinpo|unko|sekkusu/;
+  const tests=[plain,plain.replace(/\d/g,''),plain.replace(/[0134578]/g,d=>({'0':'o','1':'i','3':'e','4':'a','5':'s','7':'t','8':'b'})[d])];
+  for(const s of tests){
+    const folded=s.replace(/(.)\1+/gu,'$1');
+    if(blocked.test(s)||blocked.test(folded)||blocked.test(folded.replace(/っ/g,''))||/^(かす|ごみ|くず|ちかん|あふお|しぬ|しな|しにたい|しんで|しねえ|ぼけ|あほう|たひね|shine|aho|kasu|kuso|zako|sine|sineyo|sin[eぇ]よ|ass|gm|rape)$/.test(folded))return null;
+  }
+  return name
+}
+  const nick=$('nick'),season='named-1';
+  nick.value=nickname(get('pfl_rank_nick'))||'';
+  function validate(rejected=false){
+    const bad=rejected||nickname(nick.value)===null;
+    nick.setAttribute('aria-invalid',String(bad));
+    $('hint').classList.toggle('error',bad);
+    $('hint').textContent=bad?'この名前は使えません。別の名前を入力してください。':'日本語・英数字など。空欄なら匿名IDで参加できます。本名や連絡先は入れないでください。';
+    $('send').disabled=busy||bad;
+    return !bad
+  }
+  nick.oninput=e=>{if(!e.isComposing)validate()};
+  nick.oncompositionend=()=>validate();
   let lastResult=get('pfl_rank_last'),mode='score',revision=0,busy=false;
+  if(lastResult?.season!==season)lastResult=null;
   let run;
   function reset(){
     run={chain:0,ne:0,burst:0,shot:-1};
@@ -392,7 +444,7 @@ const ranking=(()=>{
   }
   function save(){set('pfl_rank_run',{...run,shots,score,fusions})}
   function end(){
-    lastResult={score,shots,chain:run.chain,ne:run.ne,ts:Date.now(),partial:!!run.partial,sent:false};
+    lastResult={season,score,shots,chain:run.chain,ne:run.ne,ts:Date.now(),partial:!!run.partial,sent:false};
     set('pfl_rank_last',lastResult)
   }
   const boards={
@@ -404,24 +456,26 @@ const ranking=(()=>{
   async function api(kind,data){
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
     try{
-      const res=await fetch(endpoint+'?board='+kind,{
+      const res=await fetch(endpoint+'?board='+kind+'&season='+season,{
         method:data?'POST':'GET',signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
         ...(data?{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
       });
-      if(!res.ok)throw Error(String(res.status));return await res.json()
+      if(res.status===422)throw Error('name');if(res.status===409)throw Error('season');if(!res.ok)throw Error(String(res.status));return await res.json()
     }finally{clearTimeout(timer)}
   }
   function message(txt){
     const row=document.createElement('li');row.className='empty';row.textContent=txt;list.replaceChildren(row)
   }
   function entry(){
-    $('identity').textContent=id?'あなたのID　'+alias():'';
+    $('identity').textContent=id?'あなた　'+(nickname(get('pfl_rank_nick'))||alias()):'';
     const ok=lastResult&&lastResult.score>0&&lastResult.shots>0&&lastResult.chain>0;
     $('result').textContent=ok?'直近の結果　'+lastResult.score.toLocaleString()+' 点':'実験終了後に参加できます';
     $('details').textContent=ok?'連続融合 '+lastResult.chain+' 回　Ne生成 '+lastResult.ne+' 個'+(lastResult.partial?'（旧セーブで確認できる分と再開後の記録）':''):'';
-    $('notice').textContent=ok?(lastResult.sent?'この結果は登録済みです。種目ごとに最高記録が残ります。':'登録は任意です。匿名IDと成績（得点・発射数・連続融合・Ne生成数・終了時刻）をCloudflareに送り、IDの先頭8文字と記録を公開します。'):'得点が入った実験の終了画面から登録できます。記録は自動送信されません。';
-    $('send').hidden=!ok||lastResult.sent;$('send').disabled=busy;
-    $('send').textContent=busy?'登録中…':'この結果を登録'
+    $('notice').textContent=ok?(lastResult.sent?'登録済みです。次の結果を登録するときに名前を変更できます。':'登録すると名前と記録が公開され、全種目の名前が更新されます。名前・匿名ID・成績・終了時刻をCloudflareに送ります。'):'得点を獲得して実験を終えると登録できます。入力した名前や記録は自動送信されません。';
+    $('aliasBox').hidden=!!(ok&&lastResult.sent);
+    $('send').hidden=!ok||lastResult.sent;
+    $('send').textContent=busy?'登録中…':'この結果を登録';
+    nick.disabled=busy;validate()
   }
   async function load(kind){
     const turn=++revision;mode=kind;
@@ -430,12 +484,12 @@ const ranking=(()=>{
     try{
       const data=await api(kind);
       if(turn!==revision)return;
-      if(!Array.isArray(data.rows)||data.board!==kind)throw Error();
+      if(data.season!==season||!Array.isArray(data.rows)||data.board!==kind)throw Error();
       if(!data.rows.length){message('まだ記録がありません。');return}
-      const rows=data.rows.slice(0,50).map(({alias:name,value},n)=>{
+      const rows=data.rows.slice(0,50).map(({alias:key,name,value},n)=>{
         const li=document.createElement('li'),place=document.createElement('i'),player=document.createElement('span'),points=document.createElement('b');
-        place.textContent=n+1;player.textContent=name;
-        if(id&&name===alias()){li.className='mine';player.textContent+='（自分）'}
+        place.textContent=n+1;player.textContent=nickname(name)||key;
+        if(id&&key===alias()){li.className='mine';const me=document.createElement('small');me.textContent='あなた';player.append(me)}
         points.textContent=Number(value).toLocaleString()+' '+boards[kind][1];
         li.append(place,player,points);return li
       });
@@ -444,7 +498,8 @@ const ranking=(()=>{
     finally{if(turn===revision)$('refresh').disabled=false}
   }
   $('send').onclick=async()=>{
-    if(!lastResult||lastResult.sent||busy)return;
+    if(!lastResult||lastResult.sent||busy||!validate())return;
+    const name=nickname(nick.value);
     const current=lastResult;busy=true;entry();$('response').textContent='';
     try{
       if(!id){
@@ -453,16 +508,18 @@ const ranking=(()=>{
         id=uuid
       }
       const {score,chain,ne,shots,ts}=current;
-      const resp=await api('score',{id,score,chain,ne,shots,ts});
-      if(!resp.ok||resp.alias!==alias())throw Error();
+      const resp=await api('score',{id,name,season,score,chain,ne,shots,ts});
+      if(!resp.ok||resp.alias!==alias()||resp.name!==name)throw Error();
+      nick.value=name;set('pfl_rank_nick',name);
       if(current===lastResult){
         current.sent=true;set('pfl_rank_last',current);
         $('response').textContent='登録しました。';
         if(dialog.open)load(mode)
       }
     }catch(e){
-      $('response').textContent=e.message==='storage'?'IDを保存できません。ブラウザの保存設定をご確認ください。':'登録できませんでした。記録は端末に残ります。'
-    }finally{busy=false;entry()}
+      if(e.message==='name'){busy=false;entry();validate(true);nick.focus();return}
+      $('response').textContent=e.message==='season'?'ページを再読み込みしてください。':e.message==='storage'?'IDを保存できません。ブラウザの保存設定をご確認ください。':'登録できませんでした。記録は端末に残ります。'
+    }finally{if(busy){busy=false;entry()}}
   };
   function open(){
     aim=null;$('response').textContent='';entry();dialog.showModal();dialog.scrollTop=0;load('score')
