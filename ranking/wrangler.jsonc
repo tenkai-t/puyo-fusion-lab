@@ -1,7 +1,0 @@
-{
-  "name": "puyo-fusion-ranking",
-  "main": "worker.mjs",
-  "compatibility_date": "2026-06-01",
-  "workers_dev": true,
-  "d1_databases": [{ "binding": "DB", "database_name": "puyo-fusion-ranking-db", "database_id": "c6897e97-33d2-43de-a62b-29aef80932ec" }]
-}
