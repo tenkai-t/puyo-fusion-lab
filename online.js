@@ -1,6 +1,6 @@
 'use strict';
 // Set after provisioning the account-specific Cloudflare Worker.
-const rankingEndpoint='';
+const rankingEndpoint='https://puyo-fusion-ranking.t-t14.workers.dev/api/rank';
 const Online=(()=>{
  const enabled=!!rankingEndpoint;
  async function request(kind,record){
